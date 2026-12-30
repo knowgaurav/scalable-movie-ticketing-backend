@@ -14,6 +14,9 @@ public class BookingMetrics {
     private final Counter seatTemporarilyHeldConflicts;
     private final Counter seatHoldsAcquired;
     private final Counter seatHoldsRejected;
+    private final Counter notificationsSent;
+    private final Counter notificationsDuplicate;
+    private final Counter notificationsDeadLettered;
     private final Timer bookingDuration;
     private final MeterRegistry meterRegistry;
 
@@ -35,6 +38,15 @@ public class BookingMetrics {
                 .register(meterRegistry);
         this.seatHoldsRejected = Counter.builder("ticketing.seat.holds.rejected")
                 .description("Total number of Redis seat hold requests rejected due to contention")
+                .register(meterRegistry);
+        this.notificationsSent = Counter.builder("ticketing.notifications.sent")
+                .description("Total number of booking confirmation notifications dispatched")
+                .register(meterRegistry);
+        this.notificationsDuplicate = Counter.builder("ticketing.notifications.duplicate")
+                .description("Total number of duplicate booking events skipped by idempotent consumer")
+                .register(meterRegistry);
+        this.notificationsDeadLettered = Counter.builder("ticketing.notifications.dlt")
+                .description("Total number of booking events routed to the dead-letter topic")
                 .register(meterRegistry);
         this.bookingDuration = Timer.builder("ticketing.bookings.duration")
                 .description("Duration of transactional seat booking operations")
@@ -63,6 +75,18 @@ public class BookingMetrics {
 
     public void incrementSeatHoldsRejected() {
         seatHoldsRejected.increment();
+    }
+
+    public void incrementNotificationsSent() {
+        notificationsSent.increment();
+    }
+
+    public void incrementNotificationsDuplicate() {
+        notificationsDuplicate.increment();
+    }
+
+    public void incrementNotificationsDeadLettered() {
+        notificationsDeadLettered.increment();
     }
 
     public void incrementRateLimitRejected(String scope) {

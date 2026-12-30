@@ -38,6 +38,22 @@ spring:
         max-page-size: 100
   cache:
     type: redis
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:ticketing-notifications}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+      observation-enabled: true
   mvc:
     problemdetails:
       enabled: true
@@ -82,6 +98,9 @@ app:
     booking:
       limit: ${RATE_LIMIT_BOOKING_MAX:30}
       window: ${RATE_LIMIT_BOOKING_WINDOW:1m}
+  kafka:
+    topics:
+      booking-confirmed: ${KAFKA_BOOKING_CONFIRMED_TOPIC:booking.confirmed}
 
 logging:
   pattern:

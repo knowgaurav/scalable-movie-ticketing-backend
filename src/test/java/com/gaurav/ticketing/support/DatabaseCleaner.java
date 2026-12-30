@@ -19,6 +19,7 @@ public class DatabaseCleaner {
     public void clean() {
         jdbcTemplate.execute("""
                 TRUNCATE TABLE
+                    processed_events,
                     booking_seats,
                     bookings,
                     movie_shows,

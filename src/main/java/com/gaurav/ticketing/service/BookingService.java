@@ -8,6 +8,7 @@ import com.gaurav.ticketing.entity.Booking;
 import com.gaurav.ticketing.entity.BookingSeat;
 import com.gaurav.ticketing.entity.MovieShow;
 import com.gaurav.ticketing.entity.Seat;
+import com.gaurav.ticketing.event.BookingConfirmedEvent;
 import com.gaurav.ticketing.exception.BadRequestException;
 import com.gaurav.ticketing.exception.ConflictException;
 import com.gaurav.ticketing.exception.ResourceNotFoundException;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +46,7 @@ public class BookingService {
     private final BookingSeatRepository bookingSeatRepository;
     private final SeatHoldService seatHoldService;
     private final BookingMetrics bookingMetrics;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BookingService(
             MovieShowRepository movieShowRepository,
@@ -52,7 +55,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             BookingSeatRepository bookingSeatRepository,
             SeatHoldService seatHoldService,
-            BookingMetrics bookingMetrics
+            BookingMetrics bookingMetrics,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.movieShowRepository = movieShowRepository;
         this.seatRepository = seatRepository;
@@ -61,6 +65,7 @@ public class BookingService {
         this.bookingSeatRepository = bookingSeatRepository;
         this.seatHoldService = seatHoldService;
         this.bookingMetrics = bookingMetrics;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -138,6 +143,7 @@ public class BookingService {
             Booking saved = bookingRepository.saveAndFlush(booking);
             bookingMetrics.incrementBookingsCreated();
             releaseHoldsAfterCommit(show.getId(), uniqueSeatIds, userId);
+            eventPublisher.publishEvent(BookingConfirmedEvent.from(saved, user.getEmail()));
             return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             bookingMetrics.incrementAlreadyBookedConflict();

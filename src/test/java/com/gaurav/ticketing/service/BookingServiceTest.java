@@ -19,6 +19,7 @@ import com.gaurav.ticketing.entity.Seat;
 import com.gaurav.ticketing.entity.SeatType;
 import com.gaurav.ticketing.entity.Theater;
 import com.gaurav.ticketing.entity.UserRole;
+import com.gaurav.ticketing.event.BookingConfirmedEvent;
 import com.gaurav.ticketing.exception.BadRequestException;
 import com.gaurav.ticketing.exception.ConflictException;
 import com.gaurav.ticketing.exception.ResourceNotFoundException;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -64,6 +66,9 @@ class BookingServiceTest {
     @Mock
     private SeatHoldService seatHoldService;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private BookingService bookingService;
 
     @BeforeEach
@@ -75,7 +80,8 @@ class BookingServiceTest {
                 bookingRepository,
                 bookingSeatRepository,
                 seatHoldService,
-                new BookingMetrics(new SimpleMeterRegistry())
+                new BookingMetrics(new SimpleMeterRegistry()),
+                eventPublisher
         );
     }
 
@@ -107,6 +113,7 @@ class BookingServiceTest {
         assertThat(response.totalAmount()).isEqualByComparingTo("500.00");
         assertThat(response.status()).isEqualTo("CONFIRMED");
         verify(movieShowRepository).findByIdForUpdate(100L);
+        verify(eventPublisher).publishEvent(any(BookingConfirmedEvent.class));
     }
 
     @Test
