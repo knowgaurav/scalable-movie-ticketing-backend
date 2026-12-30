@@ -10,6 +10,7 @@ import com.gaurav.ticketing.dto.auth.RegisterResponse;
 import com.gaurav.ticketing.dto.movie.CreateMovieRequest;
 import com.gaurav.ticketing.repository.AppUserRepository;
 import com.gaurav.ticketing.repository.MovieRepository;
+import com.gaurav.ticketing.support.DatabaseCleaner;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,10 +38,12 @@ class AuthIntegrationTest {
     @Autowired
     private MovieRepository movieRepository;
 
+    @Autowired
+    private DatabaseCleaner databaseCleaner;
+
     @BeforeEach
     void setUp() {
-        movieRepository.deleteAll();
-        appUserRepository.deleteAll();
+        databaseCleaner.clean();
     }
 
     @Test

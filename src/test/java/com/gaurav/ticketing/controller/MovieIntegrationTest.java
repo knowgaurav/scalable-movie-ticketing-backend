@@ -11,8 +11,8 @@ import com.gaurav.ticketing.dto.movie.CreateMovieRequest;
 import com.gaurav.ticketing.dto.movie.MovieResponse;
 import com.gaurav.ticketing.dto.movie.PatchMoviePriceRequest;
 import com.gaurav.ticketing.dto.movie.UpdateMovieRequest;
-import com.gaurav.ticketing.repository.AppUserRepository;
 import com.gaurav.ticketing.repository.MovieRepository;
+import com.gaurav.ticketing.support.DatabaseCleaner;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,14 +42,13 @@ class MovieIntegrationTest {
     private MovieRepository movieRepository;
 
     @Autowired
-    private AppUserRepository appUserRepository;
+    private DatabaseCleaner databaseCleaner;
 
     private String accessToken;
 
     @BeforeEach
     void setUp() {
-        movieRepository.deleteAll();
-        appUserRepository.deleteAll();
+        databaseCleaner.clean();
 
         restTestClient.post()
                 .uri("/api/auth/register")

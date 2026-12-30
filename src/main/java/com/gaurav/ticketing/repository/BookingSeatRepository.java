@@ -16,4 +16,13 @@ public interface BookingSeatRepository extends JpaRepository<BookingSeat, Long> 
 
     @Query("select bs.seat.id from BookingSeat bs where bs.show.id = :showId")
     Set<Long> findBookedSeatIdsByShowId(@Param("showId") Long showId);
+
+    @Query("""
+            select bs
+            from BookingSeat bs
+            join fetch bs.seat
+            where bs.booking.id in :bookingIds
+            order by bs.seat.id asc
+            """)
+    List<BookingSeat> findWithSeatByBookingIdIn(@Param("bookingIds") Collection<Long> bookingIds);
 }
