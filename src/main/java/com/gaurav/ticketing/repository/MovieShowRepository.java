@@ -17,4 +17,6 @@ public interface MovieShowRepository extends JpaRepository<MovieShow, Long> {
     Optional<MovieShow> findByIdForUpdate(@Param("id") Long id);
 
     Page<MovieShow> findByMovieIdOrderByShowTimeAsc(Long movieId, Pageable pageable);
+
+    boolean existsByMovieId(Long movieId);
 }
