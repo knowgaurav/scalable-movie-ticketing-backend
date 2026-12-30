@@ -3,6 +3,7 @@ package com.gaurav.ticketing.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,6 +58,9 @@ class BookingServiceTest {
 
     @Mock
     private BookingSeatRepository bookingSeatRepository;
+
+    @Mock
+    private SeatHoldService seatHoldService;
 
     @InjectMocks
     private BookingService bookingService;
@@ -159,6 +163,25 @@ class BookingServiceTest {
         assertThatThrownBy(() -> bookingService.createBooking(1L, new CreateBookingRequest(100L, List.of(11L))))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("already booked");
+    }
+
+    @Test
+    void createBooking_whenSeatHeldByAnotherUser_shouldThrowConflictException() {
+        var screen = createScreen(10L, "Screen 1");
+        var show = createShow(100L, screen, new BigDecimal("250.00"));
+        var user = createUser(1L, "buyer@example.com");
+        var seat1 = createSeat(11L, screen, "A", "A1");
+
+        when(movieShowRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(show));
+        when(appUserRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(seatRepository.findWithScreenByIdIn(Set.of(11L))).thenReturn(List.of(seat1));
+        when(bookingSeatRepository.existsByShowIdAndSeatIdIn(100L, Set.of(11L))).thenReturn(false);
+        doThrow(new ConflictException("SEAT_TEMPORARILY_HELD", "Held by another user"))
+                .when(seatHoldService).assertNoSeatsHeldByAnotherUser(100L, Set.of(11L), 1L);
+
+        assertThatThrownBy(() -> bookingService.createBooking(1L, new CreateBookingRequest(100L, List.of(11L))))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Held by another user");
     }
 
     @Test

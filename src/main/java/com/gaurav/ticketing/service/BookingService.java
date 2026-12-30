@@ -29,6 +29,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @Transactional(readOnly = true)
@@ -39,19 +41,22 @@ public class BookingService {
     private final AppUserRepository appUserRepository;
     private final BookingRepository bookingRepository;
     private final BookingSeatRepository bookingSeatRepository;
+    private final SeatHoldService seatHoldService;
 
     public BookingService(
             MovieShowRepository movieShowRepository,
             SeatRepository seatRepository,
             AppUserRepository appUserRepository,
             BookingRepository bookingRepository,
-            BookingSeatRepository bookingSeatRepository
+            BookingSeatRepository bookingSeatRepository,
+            SeatHoldService seatHoldService
     ) {
         this.movieShowRepository = movieShowRepository;
         this.seatRepository = seatRepository;
         this.appUserRepository = appUserRepository;
         this.bookingRepository = bookingRepository;
         this.bookingSeatRepository = bookingSeatRepository;
+        this.seatHoldService = seatHoldService;
     }
 
     @Transactional
@@ -107,6 +112,8 @@ public class BookingService {
             );
         }
 
+        seatHoldService.assertNoSeatsHeldByAnotherUser(show.getId(), uniqueSeatIds, userId);
+
         BigDecimal totalAmount = show.getPrice().multiply(BigDecimal.valueOf(seats.size()));
         Booking booking = Booking.createConfirmed(user, show, totalAmount);
         seats.stream()
@@ -115,12 +122,26 @@ public class BookingService {
 
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
+            releaseHoldsAfterCommit(show.getId(), uniqueSeatIds, userId);
             return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException(
                     "SEAT_ALREADY_BOOKED",
                     "One or more selected seats are already booked for this show"
             );
+        }
+    }
+
+    private void releaseHoldsAfterCommit(Long showId, Set<Long> seatIds, Long userId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    seatHoldService.releaseHolds(showId, seatIds, userId);
+                }
+            });
+        } else {
+            seatHoldService.releaseHolds(showId, seatIds, userId);
         }
     }
 

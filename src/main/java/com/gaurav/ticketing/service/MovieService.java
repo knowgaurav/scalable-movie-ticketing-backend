@@ -1,5 +1,6 @@
 package com.gaurav.ticketing.service;
 
+import com.gaurav.ticketing.config.RedisConfig;
 import com.gaurav.ticketing.dto.common.PageResponse;
 import com.gaurav.ticketing.dto.movie.CreateMovieRequest;
 import com.gaurav.ticketing.dto.movie.MovieResponse;
@@ -15,6 +16,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -37,17 +42,23 @@ public class MovieService {
         this.movieShowRepository = movieShowRepository;
     }
 
+    @Cacheable(
+            cacheNames = RedisConfig.MOVIES_CATALOG_CACHE,
+            key = "#pageable != null && #pageable.isPaged() ? 'all:' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort.toString() : 'all:default'"
+    )
     public PageResponse<MovieResponse> getAllMovies(Pageable pageable) {
         Pageable safePageable = sanitizePageable(pageable, Sort.by(Sort.Direction.ASC, "id"));
         return PageResponse.from(movieRepository.findAll(safePageable).map(MovieResponse::from));
     }
 
+    @Cacheable(cacheNames = RedisConfig.MOVIES_CACHE, key = "#id")
     public MovieResponse getMovieById(Long id) {
         Movie movie = findMovieOrThrow(id);
         return MovieResponse.from(movie);
     }
 
     @Transactional
+    @CacheEvict(cacheNames = RedisConfig.MOVIES_CATALOG_CACHE, allEntries = true)
     public MovieResponse createMovie(CreateMovieRequest request) {
         Movie movie = Movie.create(
                 request.title(),
@@ -63,6 +74,10 @@ public class MovieService {
     }
 
     @Transactional
+    @Caching(
+            put = @CachePut(cacheNames = RedisConfig.MOVIES_CACHE, key = "#result.id"),
+            evict = @CacheEvict(cacheNames = RedisConfig.MOVIES_CATALOG_CACHE, allEntries = true)
+    )
     public MovieResponse updateMovie(Long id, UpdateMovieRequest request) {
         Movie movie = findMovieOrThrow(id);
         movie.updateDetails(
@@ -78,6 +93,10 @@ public class MovieService {
     }
 
     @Transactional
+    @Caching(
+            put = @CachePut(cacheNames = RedisConfig.MOVIES_CACHE, key = "#result.id"),
+            evict = @CacheEvict(cacheNames = RedisConfig.MOVIES_CATALOG_CACHE, allEntries = true)
+    )
     public MovieResponse updateMoviePrice(Long id, PatchMoviePriceRequest request) {
         Movie movie = findMovieOrThrow(id);
         movie.updatePrice(request.price());
@@ -85,6 +104,10 @@ public class MovieService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = RedisConfig.MOVIES_CACHE, key = "#id"),
+            @CacheEvict(cacheNames = RedisConfig.MOVIES_CATALOG_CACHE, allEntries = true)
+    })
     public void deleteMovie(Long id) {
         Movie movie = findMovieOrThrow(id);
         if (movieShowRepository.existsByMovieId(id)) {

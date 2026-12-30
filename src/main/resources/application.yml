@@ -27,10 +27,17 @@ spring:
     postgresql:
       transactional-lock: false
   data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
     web:
       pageable:
         default-page-size: 20
         max-page-size: 100
+  cache:
+    type: redis
   mvc:
     problemdetails:
       enabled: true
@@ -62,3 +69,5 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  seat-hold:
+    ttl: ${SEAT_HOLD_TTL:5m}
