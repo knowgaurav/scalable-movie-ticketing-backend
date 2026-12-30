@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: scalable-movie-ticketing-backend-test
+
+logging:
+  level:
+    com.gaurav.ticketing: DEBUG
