@@ -1,5 +1,9 @@
 package com.gaurav.ticketing.config;
 
+import com.gaurav.ticketing.observability.BookingMetrics;
+import com.gaurav.ticketing.ratelimit.AtomicWindowLimiter;
+import com.gaurav.ticketing.ratelimit.RateLimitFilter;
+import com.gaurav.ticketing.ratelimit.RateLimitProperties;
 import com.gaurav.ticketing.security.JwtAuthenticationFilter;
 import com.gaurav.ticketing.security.JwtProperties;
 import com.gaurav.ticketing.security.JwtService;
@@ -27,13 +31,14 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            RateLimitFilter rateLimitFilter,
             AuthenticationProvider authenticationProvider
     ) throws Exception {
         return http
@@ -70,6 +75,7 @@ public class SecurityConfig {
                 )
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 .build();
     }
 
@@ -82,10 +88,28 @@ public class SecurityConfig {
     }
 
     @Bean
+    RateLimitFilter rateLimitFilter(
+            AtomicWindowLimiter limiter,
+            RateLimitProperties properties,
+            BookingMetrics bookingMetrics
+    ) {
+        return new RateLimitFilter(limiter, properties, bookingMetrics);
+    }
+
+    @Bean
     FilterRegistrationBean<JwtAuthenticationFilter> disableJwtFilterServletRegistration(
             JwtAuthenticationFilter jwtAuthenticationFilter
     ) {
         var registration = new FilterRegistrationBean<>(jwtAuthenticationFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<RateLimitFilter> disableRateLimitFilterServletRegistration(
+            RateLimitFilter rateLimitFilter
+    ) {
+        var registration = new FilterRegistrationBean<>(rateLimitFilter);
         registration.setEnabled(false);
         return registration;
     }

@@ -11,6 +11,7 @@ import com.gaurav.ticketing.entity.Seat;
 import com.gaurav.ticketing.exception.BadRequestException;
 import com.gaurav.ticketing.exception.ConflictException;
 import com.gaurav.ticketing.exception.ResourceNotFoundException;
+import com.gaurav.ticketing.observability.BookingMetrics;
 import com.gaurav.ticketing.repository.AppUserRepository;
 import com.gaurav.ticketing.repository.BookingRepository;
 import com.gaurav.ticketing.repository.BookingSeatRepository;
@@ -42,6 +43,7 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final BookingSeatRepository bookingSeatRepository;
     private final SeatHoldService seatHoldService;
+    private final BookingMetrics bookingMetrics;
 
     public BookingService(
             MovieShowRepository movieShowRepository,
@@ -49,7 +51,8 @@ public class BookingService {
             AppUserRepository appUserRepository,
             BookingRepository bookingRepository,
             BookingSeatRepository bookingSeatRepository,
-            SeatHoldService seatHoldService
+            SeatHoldService seatHoldService,
+            BookingMetrics bookingMetrics
     ) {
         this.movieShowRepository = movieShowRepository;
         this.seatRepository = seatRepository;
@@ -57,10 +60,15 @@ public class BookingService {
         this.bookingRepository = bookingRepository;
         this.bookingSeatRepository = bookingSeatRepository;
         this.seatHoldService = seatHoldService;
+        this.bookingMetrics = bookingMetrics;
     }
 
     @Transactional
     public BookingResponse createBooking(Long userId, CreateBookingRequest request) {
+        return bookingMetrics.recordBookingDuration(() -> executeCreateBooking(userId, request));
+    }
+
+    private BookingResponse executeCreateBooking(Long userId, CreateBookingRequest request) {
         List<Long> requestedSeatIds = request.seatIds();
         Set<Long> uniqueSeatIds = new LinkedHashSet<>(requestedSeatIds);
         if (uniqueSeatIds.size() != requestedSeatIds.size()) {
@@ -106,13 +114,19 @@ public class BookingService {
         }
 
         if (bookingSeatRepository.existsByShowIdAndSeatIdIn(show.getId(), uniqueSeatIds)) {
+            bookingMetrics.incrementAlreadyBookedConflict();
             throw new ConflictException(
                     "SEAT_ALREADY_BOOKED",
                     "One or more selected seats are already booked for this show"
             );
         }
 
-        seatHoldService.assertNoSeatsHeldByAnotherUser(show.getId(), uniqueSeatIds, userId);
+        try {
+            seatHoldService.assertNoSeatsHeldByAnotherUser(show.getId(), uniqueSeatIds, userId);
+        } catch (ConflictException ex) {
+            bookingMetrics.incrementTemporarilyHeldConflict();
+            throw ex;
+        }
 
         BigDecimal totalAmount = show.getPrice().multiply(BigDecimal.valueOf(seats.size()));
         Booking booking = Booking.createConfirmed(user, show, totalAmount);
@@ -122,9 +136,11 @@ public class BookingService {
 
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
+            bookingMetrics.incrementBookingsCreated();
             releaseHoldsAfterCommit(show.getId(), uniqueSeatIds, userId);
             return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
+            bookingMetrics.incrementAlreadyBookedConflict();
             throw new ConflictException(
                     "SEAT_ALREADY_BOOKED",
                     "One or more selected seats are already booked for this show"

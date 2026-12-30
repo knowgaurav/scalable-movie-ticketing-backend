@@ -22,20 +22,22 @@ import com.gaurav.ticketing.entity.UserRole;
 import com.gaurav.ticketing.exception.BadRequestException;
 import com.gaurav.ticketing.exception.ConflictException;
 import com.gaurav.ticketing.exception.ResourceNotFoundException;
+import com.gaurav.ticketing.observability.BookingMetrics;
 import com.gaurav.ticketing.repository.AppUserRepository;
 import com.gaurav.ticketing.repository.BookingRepository;
 import com.gaurav.ticketing.repository.BookingSeatRepository;
 import com.gaurav.ticketing.repository.MovieShowRepository;
 import com.gaurav.ticketing.repository.SeatRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -62,8 +64,20 @@ class BookingServiceTest {
     @Mock
     private SeatHoldService seatHoldService;
 
-    @InjectMocks
     private BookingService bookingService;
+
+    @BeforeEach
+    void setUp() {
+        bookingService = new BookingService(
+                movieShowRepository,
+                seatRepository,
+                appUserRepository,
+                bookingRepository,
+                bookingSeatRepository,
+                seatHoldService,
+                new BookingMetrics(new SimpleMeterRegistry())
+        );
+    }
 
     @Test
     void createBooking_whenValidRequest_shouldLockShowCalculateAmountAndPersist() {

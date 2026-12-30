@@ -10,6 +10,7 @@ import com.gaurav.ticketing.entity.Seat;
 import com.gaurav.ticketing.exception.BadRequestException;
 import com.gaurav.ticketing.exception.ConflictException;
 import com.gaurav.ticketing.exception.ResourceNotFoundException;
+import com.gaurav.ticketing.observability.BookingMetrics;
 import com.gaurav.ticketing.repository.BookingSeatRepository;
 import com.gaurav.ticketing.repository.MovieShowRepository;
 import com.gaurav.ticketing.repository.SeatRepository;
@@ -59,6 +60,7 @@ public class SeatHoldService {
     private final MovieShowRepository movieShowRepository;
     private final SeatRepository seatRepository;
     private final BookingSeatRepository bookingSeatRepository;
+    private final BookingMetrics bookingMetrics;
     private final Duration holdTtl;
 
     public SeatHoldService(
@@ -66,12 +68,14 @@ public class SeatHoldService {
             MovieShowRepository movieShowRepository,
             SeatRepository seatRepository,
             BookingSeatRepository bookingSeatRepository,
-            SeatHoldProperties seatHoldProperties
+            SeatHoldProperties seatHoldProperties,
+            BookingMetrics bookingMetrics
     ) {
         this.stringRedisTemplate = stringRedisTemplate;
         this.movieShowRepository = movieShowRepository;
         this.seatRepository = seatRepository;
         this.bookingSeatRepository = bookingSeatRepository;
+        this.bookingMetrics = bookingMetrics;
         this.holdTtl = seatHoldProperties.ttl();
     }
 
@@ -133,12 +137,14 @@ public class SeatHoldService {
         );
 
         if (!Long.valueOf(1L).equals(acquired)) {
+            bookingMetrics.incrementSeatHoldsRejected();
             throw new ConflictException(
                     "SEAT_TEMPORARILY_HELD",
                     "One or more selected seats are currently held by another user"
             );
         }
 
+        bookingMetrics.incrementSeatHoldsAcquired();
         return new SeatHoldResponse(showId, sortedSeatIds, Instant.now().plus(holdTtl));
     }
 
