@@ -1,6 +1,8 @@
 spring:
   application:
     name: scalable-movie-ticketing-backend-test
+  jpa:
+    show-sql: false
 
 logging:
   level:
