@@ -4,6 +4,12 @@ spring:
   jpa:
     show-sql: false
 
+app:
+  jwt:
+    # Synthetic Base64-encoded 256-bit test canary key — never used outside automated tests
+    secret: dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItYXV0b21hdGVkLXRlc3RzLW9ubHktMjU2Yml0
+    expiration-ms: 3600000
+
 logging:
   level:
     com.gaurav.ticketing: DEBUG

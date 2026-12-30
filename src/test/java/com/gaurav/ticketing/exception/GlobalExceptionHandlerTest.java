@@ -2,6 +2,7 @@ package com.gaurav.ticketing.exception;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.TestErrorController.class)
 @Import({GlobalExceptionHandler.class, GlobalExceptionHandlerTest.TestErrorController.class})
+@WithMockUser
 class GlobalExceptionHandlerTest {
 
     @Autowired
@@ -45,6 +48,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleValidation_whenPayloadInvalid_shouldReturn400WithViolations() throws Exception {
         mockMvc.perform(post("/test-errors/validate")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -58,6 +62,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleMalformedJson_whenPayloadCorrupt_shouldReturn400Not500() throws Exception {
         mockMvc.perform(post("/test-errors/validate")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json"))
                 .andExpect(status().isBadRequest())

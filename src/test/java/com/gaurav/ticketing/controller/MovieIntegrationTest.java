@@ -3,11 +3,15 @@ package com.gaurav.ticketing.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.gaurav.ticketing.TestcontainersConfig;
+import com.gaurav.ticketing.dto.auth.AuthResponse;
+import com.gaurav.ticketing.dto.auth.LoginRequest;
+import com.gaurav.ticketing.dto.auth.RegisterRequest;
 import com.gaurav.ticketing.dto.common.PageResponse;
 import com.gaurav.ticketing.dto.movie.CreateMovieRequest;
 import com.gaurav.ticketing.dto.movie.MovieResponse;
 import com.gaurav.ticketing.dto.movie.PatchMoviePriceRequest;
 import com.gaurav.ticketing.dto.movie.UpdateMovieRequest;
+import com.gaurav.ticketing.repository.AppUserRepository;
 import com.gaurav.ticketing.repository.MovieRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,9 +41,33 @@ class MovieIntegrationTest {
     @Autowired
     private MovieRepository movieRepository;
 
+    @Autowired
+    private AppUserRepository appUserRepository;
+
+    private String accessToken;
+
     @BeforeEach
     void setUp() {
         movieRepository.deleteAll();
+        appUserRepository.deleteAll();
+
+        restTestClient.post()
+                .uri("/api/auth/register")
+                .body(new RegisterRequest("curator@example.com", "password123"))
+                .exchange()
+                .expectStatus().isCreated();
+
+        AuthResponse auth = restTestClient.post()
+                .uri("/api/auth/login")
+                .body(new LoginRequest("curator@example.com", "password123"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(AuthResponse.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(auth).isNotNull();
+        this.accessToken = auth.accessToken();
     }
 
     @Test
@@ -51,6 +79,7 @@ class MovieIntegrationTest {
 
         MovieResponse created = restTestClient.post()
                 .uri("/movies")
+                .headers(h -> h.setBearerAuth(accessToken))
                 .body(createRequest)
                 .exchange()
                 .expectStatus().isCreated()
@@ -64,6 +93,7 @@ class MovieIntegrationTest {
         assertThat(created.title()).isEqualTo("Inception");
         assertThat(created.price()).isEqualByComparingTo("250.00");
 
+        // Public GET without token
         MovieResponse fetched = restTestClient.get()
                 .uri("/movies/{id}", created.id())
                 .exchange()
@@ -80,6 +110,7 @@ class MovieIntegrationTest {
         );
         MovieResponse updated = restTestClient.put()
                 .uri("/movies/{id}", created.id())
+                .headers(h -> h.setBearerAuth(accessToken))
                 .body(updateRequest)
                 .exchange()
                 .expectStatus().isOk()
@@ -92,6 +123,7 @@ class MovieIntegrationTest {
 
         MovieResponse patched = restTestClient.patch()
                 .uri("/movies/{id}", created.id())
+                .headers(h -> h.setBearerAuth(accessToken))
                 .body(new PatchMoviePriceRequest(new BigDecimal("299.99")))
                 .exchange()
                 .expectStatus().isOk()
@@ -103,6 +135,7 @@ class MovieIntegrationTest {
 
         restTestClient.delete()
                 .uri("/movies/{id}", created.id())
+                .headers(h -> h.setBearerAuth(accessToken))
                 .exchange()
                 .expectStatus().isNoContent();
 
@@ -110,7 +143,7 @@ class MovieIntegrationTest {
     }
 
     @Test
-    void searchAndFilterMovies_whenQueried_shouldReturnMatchingPaginatedResults() {
+    void searchAndFilterMovies_whenQueriedPublicly_shouldReturnMatchingPaginatedResults() {
         createMovie("Inception", new BigDecimal("250.00"));
         createMovie("Interstellar", new BigDecimal("350.00"));
         createMovie("The Dark Knight", new BigDecimal("280.00"));
@@ -175,6 +208,7 @@ class MovieIntegrationTest {
     private void createMovie(String title, BigDecimal price) {
         restTestClient.post()
                 .uri("/movies")
+                .headers(h -> h.setBearerAuth(accessToken))
                 .body(new CreateMovieRequest(
                         title, title + " description", "Sci-Fi", "English",
                         150, price, LocalDate.of(2020, 1, 1)
