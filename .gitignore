@@ -12,6 +12,11 @@ target/
 ### Local AI Agent Skills ###
 .agents/
 
+### Frontend ###
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
 ### OS & Logs ###
 .DS_Store
 Thumbs.db

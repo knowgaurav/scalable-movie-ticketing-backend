@@ -5,6 +5,7 @@ import com.gaurav.ticketing.dto.show.SeatAvailabilityStatus;
 import com.gaurav.ticketing.dto.show.SeatHoldRequest;
 import com.gaurav.ticketing.dto.show.SeatHoldResponse;
 import com.gaurav.ticketing.dto.show.ShowSeatResponse;
+import com.gaurav.ticketing.dto.show.ShowSummaryResponse;
 import com.gaurav.ticketing.entity.MovieShow;
 import com.gaurav.ticketing.entity.Seat;
 import com.gaurav.ticketing.exception.BadRequestException;
@@ -185,6 +186,13 @@ public class SeatHoldService {
                 );
             }
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShowSummaryResponse> listShows() {
+        return movieShowRepository.findAllWithDetailsOrderByShowTimeAsc().stream()
+                .map(ShowSummaryResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)
