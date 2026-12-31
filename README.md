@@ -1,3 +1,5 @@
+![Scalable Movie Ticketing Backend](docs/images/hero-banner.jpg)
+
 # Scalable Movie Ticketing Backend
 
 A production-oriented, concurrency-safe RESTful Movie Ticket Booking Backend built with **Java 25 LTS**, **Spring Boot 4.2**, **PostgreSQL 17**, **Redis 7**, and **Apache Kafka**.
@@ -18,19 +20,7 @@ Designed to prevent double bookings under heavy concurrency while scaling read-h
 
 ## System Architecture
 
-```mermaid
-flowchart LR
-    Client["Client (Web / Mobile / Swagger)"] --> Corr["X-Request-Id MDC Filter"]
-    Corr --> Sec["Spring Security 7 + JWT Filter"]
-    Sec --> RL["Atomic Redis Rate Limiter"]
-    RL --> Ctrl["REST Controllers"]
-    Ctrl --> Svc["Service Layer (@Transactional)"]
-    Svc --> PG[("PostgreSQL 17\nFlyway + Pessimistic Lock\n+ UNIQUE(show_id, seat_id)")]
-    Svc --> Redis[("Redis 7\nCatalog Cache +\nAtomic Lua Seat Holds")]
-    Svc -->|"AFTER_COMMIT"| Kafka[["Apache Kafka (KRaft)\nbooking.confirmed"]]
-    Kafka --> Consumer["Idempotent Consumer\n(processed_events + .dlt)"]
-    Svc --> Prom["Actuator Probes &\nPrometheus Metrics"]
-```
+![Scalable Movie Ticketing Architecture](docs/images/movie-ticketing-architecture.svg)
 
 ---
 
